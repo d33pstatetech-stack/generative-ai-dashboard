@@ -1,25 +1,70 @@
 @import "tailwindcss";
 
-/* Generative AI Dashboard — React rework (feature/dashboard-react).
-   Design tokens carried over from the MuAPI React client: dark-first,
-   near-black zinc base, emerald accents, .panel/.input/.btn vocabulary.
-   (Audit mockup language: zinc-950 #09090b, ok emerald #34d399, mono
-   micro-labels with wide tracking, subtle grain, 1px borders.) */
+/* =========================================================================
+   Generative AI Dashboard — design tokens (ui/overhaul)
+   - Dark-first, near-black zinc base, emerald accent
+   - Tokens exposed as CSS variables so any component can consume them
+   - Legacy utility classes (.panel, .input, .btn-primary-sm, .btn-secondary,
+     .badge, .spinner, .panel-title, .gradient-text, .micro-label) are kept
+     intact: feature components (StorageBrowser, MaskPainter, …) still work
+     without changes.
+   ========================================================================= */
 
 :root {
   color-scheme: dark;
-  --ok: #34d399; /* emerald-400 */
-  --line: #27272a; /* zinc-800 */
+
+  /* Brand & semantic palette */
+  --bg:               #09090b;   /* zinc-950 — page bg */
+  --surface-1:        #101014;   /* panel */
+  --surface-2:        #18181b;   /* zinc-900 — card */
+  --surface-3:        #27272a;   /* zinc-800 — border-strong surface */
+  --border-subtle:    #1c1c1f;
+  --border:           #27272a;
+  --border-strong:    #3f3f46;
+
+  --text-1:           #f4f4f5;   /* zinc-100 */
+  --text-2:           #d4d4d8;   /* zinc-300 */
+  --text-3:           #a1a1aa;   /* zinc-400 — secondary copy */
+  --text-4:           #71717a;   /* zinc-500 — labels */
+
+  --accent:           #34d399;   /* emerald-400 */
+  --accent-strong:    #059669;   /* emerald-600 */
+  --accent-soft:      rgba(52, 211, 153, 0.12);
+
+  --ok:               #34d399;
+  --warn:             #fbbf24;
+  --error:            #f87171;
+  --info:             #38bdf8;
+
+  --radius-sm: 0.5rem;
+  --radius:    0.75rem;
+  --radius-lg: 1rem;
+
+  --shadow-1: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-2: 0 4px 24px -12px rgba(0,0,0,.6);
+
+  /* Tokens consumed by the legacy .input / .btn-* / .panel rule sets */
+  --ok-legacy: var(--ok);
+  --line: var(--border);
 }
 
 html {
   scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
-html,
+html, body, #root {
+  background: var(--bg);
+  color: var(--text-1);
+  min-height: 100%;
+}
+
 body {
-  background: #09090b; /* zinc-950 (near-black zinc) */
-  color: #f3f4f6; /* gray-100 */
+  font-size: 15px;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: proportional-nums;
 }
 
 /* Subtle film grain (static overlay; no animation so reduced-motion is unaffected). */
@@ -38,13 +83,16 @@ body::after {
   color: #fff;
 }
 
+/* Unify focus-visible across all primitives; Tailwind ring utilities override
+   on a per-element basis (see primitives/Button.jsx). */
+:focus { outline: none; }
 :focus-visible {
-  outline: 2px solid var(--ok);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* Dark scrollbar (audit language). */
+/* Dark scrollbar */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -65,13 +113,29 @@ body::after {
   scrollbar-color: #26262e #08080b;
 }
 
-/* Reusable bits (mirror the MuAPI client vocabulary) */
+/* Skip-link initial state mirrors what AppShell renders when focused. */
+.sr-only-focusable:not(:focus) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* =====================================================================
+   Legacy utility classes (kept for backward-compatibility with feature
+   components that were not rewritten in this PR).
+   ===================================================================== */
 .panel {
-  background: #101014; /* near-black zinc panel */
-  border: 1px solid var(--line); /* crisp 1px zinc border */
+  background: #101014;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   padding: 1rem;
-  box-shadow: 0 0 12px rgba(52, 211, 153, 0.08); /* emerald accent glow */
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.08);
 }
 
 .panel-title {
@@ -82,17 +146,16 @@ body::after {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #6ee7b7; /* emerald-300 — accent for headers */
+  color: #6ee7b7;
   margin-bottom: 0.75rem;
 }
 
-/* Mono micro-labels: font-mono text-[10-11px] tracking-[0.15em+] uppercase, muted. */
 .micro-label {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #a1a1aa; /* zinc-400 */
+  color: #a1a1aa;
 }
 
 .gradient-text {
@@ -124,7 +187,7 @@ select.input {
 }
 
 .btn-primary-sm {
-  background: #059669; /* emerald-600 */
+  background: #059669;
   color: #fff;
   border-radius: 0.55rem;
   padding: 0.5rem 0.9rem;
@@ -132,18 +195,11 @@ select.input {
   font-weight: 600;
   min-height: 44px;
 }
-
-.btn-primary-sm:hover {
-  background: #047857; /* emerald-700 */
-}
-
-.btn-primary-sm:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
+.btn-primary-sm:hover { background: #047857; }
+.btn-primary-sm:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-secondary {
-  background: #1f2937; /* gray-800 */
+  background: #1f2937;
   border: 1px solid #374151;
   color: #e5e7eb;
   border-radius: 0.55rem;
@@ -158,17 +214,15 @@ select.input {
   font-weight: 600;
   border-radius: 9999px;
   padding: 0.1rem 0.5rem;
-  background: rgba(52, 211, 153, 0.12); /* emerald accent tint */
+  background: rgba(52, 211, 153, 0.12);
   border: 1px solid rgba(52, 211, 153, 0.5);
-  color: #6ee7b7; /* emerald-300 */
+  color: #6ee7b7;
 }
-
 .badge.live {
   background: rgba(6, 78, 59, 0.5);
   border-color: #065f46;
   color: #6ee7b7;
 }
-
 .badge.error {
   background: rgba(127, 29, 29, 0.5);
   border-color: #991b1b;
@@ -186,91 +240,42 @@ select.input {
 }
 
 @keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 }
 
-/* 44px touch floor (audit): buttons, icon buttons, tabs, checkboxes (via their
-   label hit area), stars. min-* only so layouts can still grow. */
-button,
-.btn-secondary,
-.btn-primary-sm {
+/* 44px touch floor for legacy buttons that don't go through Button.jsx. */
+button, .btn-secondary, .btn-primary-sm {
   min-height: 44px;
 }
-
-button[aria-label],
-a[aria-label] {
+button[aria-label], a[aria-label] {
   min-width: 44px;
 }
 
-input[type='checkbox'],
-input[type='radio'] {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  accent-color: #059669;
-}
-
-label:has(> input[type='checkbox']),
-label:has(> input[type='radio']) {
-  min-height: 44px;
-  min-width: 44px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Metadata/error type floor: microcopy never renders below 12px. */
-.text-\[9px\],
-.text-\[10px\],
-.text-\[11px\] {
+/* Microcopy type floor: never below 12px on any screen. */
+.text-\[9px\], .text-\[10px\], .text-\[11px\] {
   font-size: 12px;
 }
 
-/* Tooltip bulleted lists: hanging indent so wrapped lines tuck under the text. */
-.tip-intro {
-  margin: 0 0 0.35rem;
-}
+/* Tooltip bulleted lists (used by legacy Tip component). */
+.tip-intro   { margin: 0 0 0.35rem; }
+.tip-list    { list-style: disc outside; margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.tip-list li { padding-left: 0.15rem; }
 
-.tip-list {
-  list-style: disc outside;
-  margin: 0;
-  padding-left: 1.1rem;
-  display: grid;
-  gap: 0.3rem;
-}
-
-.tip-list li {
-  padding-left: 0.15rem;
-}
-
-/* Desktop readability: scale rem-based type/spacing up a notch and enlarge the
-   px-based microcopy that Tailwind's rem scale can't reach (floor kept >=12px). */
+/* Desktop readability bump; tailwind text-[9-11px] are rem-based, so they
+   already scale. These rules floor any px-based microcopy at 12px on lg+. */
 @media (min-width: 1024px) {
-  html {
-    font-size: 17px;
-  }
-  .text-\[9px\] {
-    font-size: 12px;
-  }
-  .text-\[10px\] {
-    font-size: 12px;
-  }
-  .text-\[11px\] {
-    font-size: 13px;
-  }
+  html { font-size: 17px; }
+  .text-\[9px\]  { font-size: 12px; }
+  .text-\[10px\] { font-size: 12px; }
+  .text-\[11px\] { font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

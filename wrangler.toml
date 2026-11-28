@@ -3,7 +3,8 @@ main = "src/worker.js"
 compatibility_date = "2025-01-01"
 
 [assets]
-# BRANCH-ONLY (feature/dashboard-react): serve the Vite build. main keeps "public".
+# ui/overhaul branch: serve the Vite + React SPA. Public/ directory is kept in
+# git history only and is no longer referenced anywhere in the build.
 directory = "client/dist"
 not_found_handling = "single-page-application"
 
