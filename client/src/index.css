@@ -256,6 +256,96 @@ button[aria-label], a[aria-label] {
   font-size: 12px;
 }
 
+/* =====================================================================
+   Markdown view (.md-content) — typed styles for the rendered HTML that
+   `marked` produces. Kept hand-tuned instead of pulling @tailwindcss/typography
+   to keep the bundle slim.
+   ===================================================================== */
+.md-content {
+  --md-text: #e4e4e7; /* zinc-200 */
+  --md-muted: #a1a1aa;
+  --md-code-bg: #18181b;
+  --md-rule:  #3f3f46;
+  color: var(--md-text);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+.md-content > * + * { margin-top: 0.9em; }
+.md-content h1,
+.md-content h2,
+.md-content h3,
+.md-content h4,
+.md-content h5,
+.md-content h6 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f4f4f5;
+  line-height: 1.25;
+}
+.md-content h1 { font-size: 1.7rem;    border-bottom: 1px solid var(--md-rule); padding-bottom: 0.3em; }
+.md-content h2 { font-size: 1.35rem;   border-bottom: 1px solid var(--md-rule); padding-bottom: 0.25em; }
+.md-content h3 { font-size: 1.15rem; }
+.md-content h4 { font-size: 1rem;     color: #d4d4d8; }
+.md-content h5 { font-size: 0.92rem;  color: var(--md-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.md-content h6 { font-size: 0.85rem;  color: var(--md-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.md-content p  { margin: 0.9em 0; }
+.md-content a  { color: #6ee7b7; text-decoration: underline; text-underline-offset: 2px; }
+.md-content a:hover { color: #fff; }
+.md-content ul,
+.md-content ol { padding-left: 1.4em; }
+.md-content li { margin: 0.25em 0; }
+.md-content li > p { margin: 0.25em 0; }
+.md-content blockquote {
+  border-left: 3px solid var(--md-rule);
+  color: var(--md-muted);
+  padding: 0.1em 0.9em;
+  background: rgba(255,255,255,0.02);
+}
+.md-content hr { border: 0; border-top: 1px solid var(--md-rule); margin: 1.5em 0; }
+.md-content code {
+  background: var(--md-code-bg);
+  border: 1px solid var(--md-rule);
+  border-radius: 4px;
+  padding: 0.05em 0.3em;
+  font-size: 0.85em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.md-content pre {
+  background: var(--md-code-bg);
+  border: 1px solid var(--md-rule);
+  border-radius: 8px;
+  padding: 0.9em 1em;
+  overflow-x: auto;
+  font-size: 0.85em;
+}
+.md-content pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.md-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.md-content th,
+.md-content td {
+  border: 1px solid var(--md-rule);
+  padding: 0.4em 0.7em;
+  text-align: left;
+}
+.md-content th {
+  background: rgba(255,255,255,0.03);
+  font-weight: 600;
+}
+.md-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid var(--md-rule);
+}
+
 /* Tooltip bulleted lists (used by legacy Tip component). */
 .tip-intro   { margin: 0 0 0.35rem; }
 .tip-list    { list-style: disc outside; margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }

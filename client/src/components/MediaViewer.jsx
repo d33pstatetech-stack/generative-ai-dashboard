@@ -79,6 +79,7 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const [dragging, setDragging] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [videoBroken, setVideoBroken] = useState(false);
 
   // Reset zoom/pan when the shown media changes.
   useEffect(() => {
@@ -87,6 +88,7 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
     setOrigin({ x: 50, y: 50 });
     setDragging(false);
     dragRef.current = null;
+    setVideoBroken(false);
   }, [curMedia?.url]);
 
   // Capture opener, auto-focus dialog, lock body scroll, return focus on unmount.
@@ -261,6 +263,12 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
   const prompt = textOf(curRun);
   const loras = lorasOf(curRun);
   const ok = curRun.status === 'succeeded' || curRun.status === 'completed';
+  // If the backend returns an SVG (or anything not actually decodable as a
+  // video) when the file extension asked for a video, the <video> element
+  // will fire onError. We swap to an <img> so the user always sees something,
+  // and tag it as a still preview so they know what's happening.
+  const fallbackImage = isVideo && videoBroken;
+  const isVideoNow = isVideo && !fallbackImage;
 
   return (
     <div className="mv-backdrop" onClick={() => onClose && onClose()}>
@@ -298,8 +306,9 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
                 <button type="button" className="mv-nav-btn mv-nav-prev" onClick={() => go(index - 1)}
                   disabled={index <= 0} aria-label="Previous media" title="Previous (←)">‹</button>
               )}
-              {isVideo ? (
-                <video src={curMedia.url} controls preload="metadata" className="mv-video" />
+              {isVideoNow ? (
+                <video src={curMedia.url} controls preload="metadata" className="mv-video"
+                  onError={() => setVideoBroken(true)} />
               ) : (
                 <div
                   ref={viewportRef}
@@ -327,6 +336,11 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
                     }}
                   />
                 </div>
+              )}
+              {fallbackImage && (
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 rounded bg-amber-950/80 px-2 py-1 text-[11px] text-amber-100 ring-1 ring-amber-700/50">
+                  Video unavailable · showing still
+                </span>
               )}
               {canNav && (
                 <button type="button" className="mv-nav-btn mv-nav-next" onClick={() => go(index + 1)}
