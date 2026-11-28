@@ -144,7 +144,7 @@ export default function StorageBrowser({ notify }) {
       return true;
     });
     const dir = sortDir === 'desc' ? -1 : 1;
-    return [...filtered].sort((a, b) => {
+    return filtered.toSorted((a, b) => {
       if (sortKey === 'size') return ((a.size ?? 0) - (b.size ?? 0)) * dir;
       if (sortKey === 'uploaded') {
         const ta = a.uploaded ? Date.parse(a.uploaded) : 0;

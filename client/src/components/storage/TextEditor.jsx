@@ -55,7 +55,9 @@ export default function TextEditor({ open, object, url, onClose, onSaved }) {
     onClose?.();
   };
 
-  // Ctrl/Cmd+S saves, Escape cancels dirty + closes.
+  // Ctrl/Cmd+S saves. Escape is NOT handled here: it reaches the native
+  // <dialog> as a close request, which Modal routes through onClose — that is
+  // confirmClose, so the dirty guard runs exactly once per close attempt.
   useEffect(() => {
     if (!open) return undefined;
     const h = (e) => {
@@ -63,11 +65,6 @@ export default function TextEditor({ open, object, url, onClose, onSaved }) {
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
         if (tab === 'edit' && dirty && !saving) save();
-      } else if (e.key === 'Escape') {
-        if (dirty) {
-          if (!window.confirm('You have unsaved changes. Discard?')) return;
-        }
-        onClose?.();
       }
     };
     document.addEventListener('keydown', h, true);
@@ -138,7 +135,7 @@ export default function TextEditor({ open, object, url, onClose, onSaved }) {
         ) : (
           <>
             <span className="mr-auto text-[11px] text-zinc-500">{charCount.toLocaleString()} chars · {lineCount.toLocaleString()} lines</span>
-            <Button variant="ghost" onClick={onClose}>Close</Button>
+            <Button variant="ghost" onClick={confirmClose}>Close</Button>
             <Button variant="primary" onClick={() => setTab('edit')}>
               {dirty ? 'Continue editing' : 'Edit'}
             </Button>

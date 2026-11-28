@@ -85,7 +85,12 @@ export default function AddLoraUrl({ onAdd, notify, defaultNsfw = false }) {
       <div className="flex gap-1">
         <input className="input flex-1 !min-h-[44px] !text-[11px]" value={url} onChange={(e) => setUrl(e.target.value)}
           placeholder="huggingface.co/owner/repo or civitai.com/models/123…" aria-label="LoRA model card URL"
-          onKeyDown={(e) => { if (e.key === 'Enter') resolve(); }} />
+          onKeyDown={(e) => {
+            // IME-safe enter-to-submit: don't fire while composing CJK text
+            // (isComposing, or keyCode 229 for Safari's out-of-order events).
+            if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+            resolve();
+          }} />
         <button type="button" onClick={resolve} disabled={busy || !url.trim()} className="btn-primary-sm flex-none">
           {busy ? '…' : 'Resolve'}
         </button>

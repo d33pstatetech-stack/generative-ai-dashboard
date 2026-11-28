@@ -369,3 +369,28 @@ button[aria-label], a[aria-label] {
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Native <dialog> modals (Modal, MediaViewer, R2ImagePicker). ──────────
+ * All three use an "overlay-style" dialog: the <dialog> element fills the
+ * viewport and paints the dim, and the panel sits inside it. Neutralize the
+ * UA dialog box (fit-content sizing, border) for that pattern.
+ *
+ * Scroll containment (modern web guidance): overscroll-behavior on the modal
+ * plus a non-scrollable ::backdrop keep scroll gestures from chaining to the
+ * page underneath — no body-overflow lock, which shifts layout and breaks
+ * position: sticky. Treated as progressive enhancement where browsers don't
+ * yet honor overscroll-behavior on non-overflowing scroll containers. */
+dialog:not([open]) { display: none; }
+dialog:modal {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

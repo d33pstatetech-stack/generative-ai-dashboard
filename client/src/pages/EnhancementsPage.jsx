@@ -70,7 +70,10 @@ export default function EnhancementsPage() {
             placeholder="target model contains…"
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') load(); }}
+            onKeyDown={(e) => {
+              // IME-safe enter-to-submit (isComposing / keyCode 229 guard).
+              if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) load();
+            }}
             aria-label="Enhancement model filter"
           />
         </ToolbarGroup>

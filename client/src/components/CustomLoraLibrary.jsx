@@ -135,6 +135,10 @@ export default function CustomLoraLibrary({ loras, central, onAdd, onDelete, onR
                   maxLength={NAME_MAX}
                   onChange={(e) => setEditName(e.target.value)}
                   onKeyDown={(e) => {
+                    // IME-safe: don't submit/cancel mid-composition (Enter
+                    // confirms the conversion candidate; isComposing + 229
+                    // covers Safari's out-of-order compositionend).
+                    if (e.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter') saveRename(l);
                     if (e.key === 'Escape') cancelRename();
                   }}

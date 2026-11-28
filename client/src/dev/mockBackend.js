@@ -202,6 +202,7 @@ function listPrefix(store, prefix) {
     }
   }
   return {
+    // Spread first: `folders` is a Set, and toSorted() only exists on Arrays.
     folders: [...folders].sort(),
     objects: objects.sort((a, b) => a.key.localeCompare(b.key)),
   };
