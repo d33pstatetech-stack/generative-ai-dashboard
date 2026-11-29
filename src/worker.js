@@ -637,6 +637,7 @@ function links(env) {
     { id: 'muapi', title: 'MuAPI Prompt Generator', url: env.MUAPI_APP_URL || 'https://muapi-prompt-generator.d33pstatetech.workers.dev', kind: 'app', desc: '600+ image/video/audio/3D models, D1 catalog, Worker proxy' },
     { id: 'replicate', title: 'Replicate Prompt Orchestrator', url: env.REPLICATE_APP_URL || 'https://replicate-prompt-orchestrator.d33pstatetech.workers.dev', kind: 'app', desc: 'Schema-driven Replicate UI + enhancer' },
     { id: 'wavespeed', title: 'WaveSpeed Prompt Generator', url: env.WAVESPEED_APP_URL || 'https://wavespeed-prompt-generator.d33pstatetech.workers.dev', kind: 'app', desc: '1035-model WaveSpeed catalog, D1 params, R2 autosave' },
+    { id: 'lora-studio', title: 'LoRA Studio', url: env.LORASTUDIO_APP_URL || 'https://lora-studio.d33pstatetech.workers.dev', kind: 'app', desc: 'LoRA-first console: pick a character LoRA, rank compatible MuAPI endpoints, generate' },
     { id: 'muapi-billing', title: 'MuAPI Billing', url: 'https://muapi.ai/dashboard/billing', kind: 'billing' },
     { id: 'replicate-billing', title: 'Replicate Billing', url: 'https://replicate.com/account/billing', kind: 'billing' },
     { id: 'wavespeed-billing', title: 'WaveSpeed Billing', url: 'https://wavespeed.ai/billing', kind: 'billing' },

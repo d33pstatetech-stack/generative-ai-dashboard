@@ -12,6 +12,7 @@ const APP_FALLBACKS = [
   { id: 'muapi', title: 'MuAPI', url: 'https://muapi-prompt-generator.d33pstatetech.workers.dev' },
   { id: 'replicate', title: 'Replicate', url: 'https://replicate-prompt-orchestrator.d33pstatetech.workers.dev' },
   { id: 'wavespeed', title: 'WaveSpeed', url: 'https://wavespeed-prompt-generator.d33pstatetech.workers.dev' },
+  { id: 'lora-studio', title: 'LoRA Studio', url: 'https://lora-studio.d33pstatetech.workers.dev' },
   { id: 'prompt-atlas', title: 'Prompt Atlas', url: '/prompt-atlas.html' },
 ];
 
