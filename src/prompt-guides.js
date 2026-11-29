@@ -8,11 +8,13 @@
 // Two rules govern the mapping:
 //
 //  1. An exact version wins. A guide family can carry several versions
-//     (flux -> 1-dev / 2-Klein), so the version is chosen by matching
-//     version_match against the model id + family. FLUX.2 [klein] must get
-//     the Klein guide, not the 1-dev guide, because their conventions are
-//     opposite: 1-dev takes prose and rejects weight syntax; Klein takes
+//     (flux -> 1-dev / 2-Klein / 3-Image / 3-Klein), so the version is chosen
+//     by matching version_match against the model id + family. FLUX.2 [klein]
+//     must get the Klein guide, not the 1-dev guide, because their conventions
+//     are opposite: 1-dev takes prose and rejects weight syntax; Klein takes
 //     prose and rejects negative prompts *and* has no prompt upsampling.
+//     FLUX 3 Klein inverts the Klein rule again — it *always* runs a prompt
+//     upsampler — so a version miss there is just as wrong.
 //
 //  2. Anything unmatched gets nothing. A wrong guide is worse than no guide
 //     — it would tell the enhancer that a model supports syntax it does not.
@@ -25,6 +27,7 @@
 /** Guide families, most specific first. Values are regex sources. */
 const FAMILY_RULES = [
   ['krea-2', /krea/i],
+  ['minimax-h3', /minimax[-_. ]?h3|hailuo[-_. ]?h3/i],
   ['qwen-image', /qwen[-_. ]?image|qwen3[-_.]?image|text-to-image-2512/i],
   ['z-image', /z[-_. ]?image/i],
   ['sdxl', /sdxl|stable[-_. ]?diffusion[-_. ]?xl/i],
@@ -78,11 +81,14 @@ export function isExcludedModel(modelId) {
    lookup that silently falls back at runtime.
 
    This is a family-level guard, so any future guide in a new modality
-   needs an entry here.
+   needs an entry here. A value may be an array for families the Atlas
+   documents in both modalities (minimax-h3 has an image and a video
+   guide); the right row is then chosen by the caller's modality.
    ------------------------------------------------------------------ */
 const FAMILY_MODALITY = {
   flux: 'image',
   'krea-2': 'image',
+  'minimax-h3': ['image', 'video'],
   'qwen-image': 'image',
   sdxl: 'image',
   'z-image': 'image',
@@ -96,13 +102,14 @@ const FAMILY_MODALITY = {
 /** Version pickers, keyed by guide family. Return the tab index to use. */
 const VERSION_RULES = {
   flux: (hay) => {
-    if (/klein/.test(hay)) return 1;                 // FLUX.2 [klein]
+    const is3 = /flux[-_. ]?3|flux\.?3/.test(hay);
+    if (/klein/.test(hay)) return is3 ? 3 : 1;     // FLUX 3 Image Klein | FLUX.2 [klein]
     // FLUX.2 non-Klein (dev/flex/pro) is a different architecture from
     // FLUX.1-dev: it takes structured prose and no weight syntax. The Atlas
     // has no guide for it, so decline rather than apply the 1-dev rules.
     if (/flux[-_. ]?2/.test(hay)) return null;
-    if (/flux[-_. ]?3|flux\.?3/.test(hay)) return null; // no FLUX.3 guide
-    return 0;                                          // FLUX.1 dev / schnell
+    if (is3) return 2;                             // FLUX 3 Image
+    return 0;                                      // FLUX.1 dev / schnell
   },
   'krea-2': (hay) => (/turbo/.test(hay) ? 1 : 0),
   'qwen-image': (hay) => (/[-_. ]3(?:\.\d+)?(?:[-_. ]|$)/.test(hay) ? 1 : 0),
@@ -140,7 +147,11 @@ export function resolveGuideFamily(modelId, family, modality) {
   // When the caller's modality is known, a family documenting the *other*
   // modality is not a candidate — there is no matching row to look up.
   const want = modality === 'video' || modality === 'image' ? modality : null;
-  const ok = (name) => !want || FAMILY_MODALITY[name] === want;
+  const ok = (name) => {
+    if (!want) return true;
+    const m = FAMILY_MODALITY[name];
+    return Array.isArray(m) ? m.includes(want) : m === want;
+  };
   for (const [name, re] of FAMILY_RULES) {
     // A family-column hit is authoritative; the id is a weaker fallback
     // because it contains the vendor prefix ("wavespeed-ai/qwen-...").

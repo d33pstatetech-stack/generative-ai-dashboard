@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { cn } from '../utils/cn';
 
-// Dialog primitive with proper focus management:
-// - Body scroll locked while open
-// - ESC closes
-// - Tab focus is trapped inside the dialog
-// - Focus returns to the opener on close (where possible)
-// - Backdrop click closes; dialog body click does not
+// Dialog primitive built on the native <dialog> element + showModal():
+// - Top layer + inert background: the browser owns the focus trap and the
+//   platform close requests (Esc, mobile back / assistive dismiss gestures).
+// - Every close path (Esc, backdrop click, caller's close buttons) routes
+//   through onClose exactly once, so callers can veto a close (e.g. a
+//   dirty-changes guard). Native close requests arrive as the dialog's
+//   `cancel` event; we preventDefault and delegate to onClose instead.
+// - Background scrolling is contained via overscroll-behavior CSS in
+//   index.css (dialog:modal / dialog::backdrop) rather than locking body
+//   overflow, which shifts layout and breaks position: sticky.
+// - Focus returns to the opener on close (where possible).
 // The dialog itself owns its DOM, so callers only pass `open` + `onClose`.
 export default function Modal({
   open,
@@ -21,20 +26,35 @@ export default function Modal({
 }) {
   const dialogRef = useRef(null);
   const openerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const initialFocusRefRef = useRef(initialFocusRef);
+  onCloseRef.current = onClose;
+  initialFocusRefRef.current = initialFocusRef;
 
-  const close = useCallback(() => {
-    if (onClose) onClose();
-  }, [onClose]);
+  const requestClose = useCallback(() => {
+    onCloseRef.current?.();
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
+    const d = dialogRef.current;
+    if (!d) return undefined;
     openerRef.current = document.activeElement;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (!d.open) d.showModal();
 
-    // Initial focus: prefer caller-supplied ref, else dialog root.
+    // Native close requests (Esc, mobile back / assistive dismiss gestures)
+    // arrive as `cancel`. Prevent the default close and route through onClose
+    // so callers can veto; the modal only closes when the caller follows
+    // through and flips `open` to false.
+    const onCancel = (e) => {
+      e.preventDefault();
+      requestClose();
+    };
+    d.addEventListener('cancel', onCancel);
+
+    // Initial focus: prefer caller-supplied ref, else dialog root (announces its label).
     const t = setTimeout(() => {
-      const el = initialFocusRef?.current || dialogRef.current;
+      const el = initialFocusRefRef.current?.current || d;
       try {
         el?.focus?.({ preventScroll: true });
       } catch {
@@ -44,45 +64,14 @@ export default function Modal({
 
     return () => {
       clearTimeout(t);
-      document.body.style.overflow = prev;
+      d.removeEventListener('cancel', onCancel);
+      if (d.open) d.close();
       const opener = openerRef.current;
-      if (opener && typeof opener.focus === 'function') {
+      if (opener && opener.isConnected && typeof opener.focus === 'function') {
         try { opener.focus({ preventScroll: true }); } catch { /* noop */ }
       }
     };
-  }, [open, initialFocusRef]);
-
-  // ESC + focus trap.
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        close();
-        return;
-      }
-      if (e.key === 'Tab' && dialogRef.current) {
-        const els = [...dialogRef.current.querySelectorAll(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )].filter((el) => el.getClientRects().length > 0);
-        if (!els.length) {
-          e.preventDefault();
-          return;
-        }
-        const first = els[0];
-        const last = els[els.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [open, close]);
+  }, [open, requestClose]);
 
   if (!open) return null;
 
@@ -93,16 +82,17 @@ export default function Modal({
     'max-w-xl';
 
   return (
-    <div
+    // Overlay-style dialog: the <dialog> fills the viewport and paints the
+    // dim; the panel sits inside it. Clicks on the dim (or on the ::backdrop
+    // behind it, which targets the dialog element) close; panel clicks don't.
+    <dialog
+      ref={dialogRef}
+      aria-label={ariaLabel || title || 'Dialog'}
+      tabIndex={-1}
+      onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
     >
       <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel || title || 'Dialog'}
-        tabIndex={-1}
         className={cn(
           'relative flex w-full flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl outline-none',
           sizeCls,
@@ -122,6 +112,6 @@ export default function Modal({
           </footer>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

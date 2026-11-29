@@ -50,20 +50,27 @@ export default function R2ImagePicker({ open, onClose, onConfirm }) {
     load('', null, false);
   }, [open, load]);
 
-  // Esc closes; focus the dialog on open for keyboard users.
+  // Native <dialog>: showModal() on open gives the top layer, inert background
+  // and focus trap. Close requests (Esc, mobile back / assistive dismiss
+  // gestures) arrive as the dialog's `cancel` event; delegate to onClose.
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose && onClose();
+    if (!open) return undefined;
+    const d = dialogRef.current;
+    if (!d) return undefined;
+    if (!d.open) d.showModal();
+    const onCancel = (e) => {
+      e.preventDefault();
+      onClose && onClose();
     };
-    window.addEventListener('keydown', onKey);
+    d.addEventListener('cancel', onCancel);
     const t = setTimeout(() => {
       if (dialogRef.current) dialogRef.current.focus();
       else if (closeRef.current) closeRef.current.focus();
     }, 0);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      d.removeEventListener('cancel', onCancel);
       clearTimeout(t);
+      if (d.open) d.close();
     };
   }, [open, onClose]);
 
@@ -94,18 +101,15 @@ export default function R2ImagePicker({ open, onClose, onConfirm }) {
   if (!open) return null;
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
+      aria-label="Pick images from R2"
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-      onClick={() => onClose && onClose()}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose && onClose(); }}
     >
       <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Pick images from R2"
-        tabIndex={-1}
         className="panel !p-3 md:!p-4 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden outline-none"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 min-h-[44px]">
           <h3 className="panel-title !mb-0 flex-1">Pick images from R2</h3>
@@ -234,6 +238,6 @@ export default function R2ImagePicker({ open, onClose, onConfirm }) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

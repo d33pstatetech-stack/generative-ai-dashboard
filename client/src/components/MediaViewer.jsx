@@ -91,20 +91,35 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
     setVideoBroken(false);
   }, [curMedia?.url]);
 
-  // Capture opener, auto-focus dialog, lock body scroll, return focus on unmount.
+  // Capture opener, show the native modal dialog, auto-focus it, return focus
+  // on unmount. showModal() gives the top layer, inert background and focus
+  // trap; scroll containment lives in index.css (dialog:modal / ::backdrop).
   useEffect(() => {
     openerRef.current = document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    if (dialogRef.current) dialogRef.current.focus({ preventScroll: true });
+    const d = dialogRef.current;
+    if (d && !d.open) d.showModal();
+    if (d) d.focus({ preventScroll: true });
     return () => {
-      document.body.style.overflow = prevOverflow;
+      if (d && d.open) d.close();
       const opener = openerRef.current;
       if (opener && typeof opener.focus === 'function') {
         try { opener.focus({ preventScroll: true }); } catch { /* noop */ }
       }
     };
   }, []);
+
+  // Native close requests (Esc, mobile back / assistive dismiss gestures)
+  // arrive as the dialog's `cancel` event; delegate to onClose.
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return undefined;
+    const onCancel = (e) => {
+      e.preventDefault();
+      if (onClose) onClose();
+    };
+    d.addEventListener('cancel', onCancel);
+    return () => d.removeEventListener('cancel', onCancel);
+  }, [onClose]);
 
   const go = useCallback((next) => {
     if (!canNav) return;
@@ -133,33 +148,10 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
     setOrigin({ x: 50, y: 50 });
   }, []);
 
-  // Keyboard: dialog behaviour + zoom + sibling navigation.
+  // Keyboard: zoom + sibling navigation. Esc and Tab focus-trapping are owned
+  // by the native <dialog> (close request + modal focus trap).
   useEffect(() => {
     const h = (e) => {
-      if (e.key === 'Escape') {
-        if (onClose) onClose();
-        return;
-      }
-      // Focus trap: Tab cycles inside the dialog.
-      if (e.key === 'Tab' && dialogRef.current) {
-        const els = [...dialogRef.current.querySelectorAll(
-          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        )].filter((el) => el.getClientRects().length > 0);
-        if (!els.length) {
-          e.preventDefault();
-          return;
-        }
-        const first = els[0];
-        const last = els[els.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-        return;
-      }
       // Never hijack keys while typing in a form field.
       if (isTypingTarget(e.target)) return;
       if (e.key === 'ArrowLeft') {
@@ -271,13 +263,14 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
   const isVideoNow = isVideo && !fallbackImage;
 
   return (
-    <div className="mv-backdrop" onClick={() => onClose && onClose()}>
+    <dialog
+      ref={dialogRef}
+      aria-label="Media viewer"
+      tabIndex={-1}
+      className="mv-backdrop"
+      onClick={() => onClose && onClose()}
+    >
       <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Media viewer"
-        tabIndex={-1}
         className="mv-dialog panel !p-3 md:!p-4"
         onClick={(e) => e.stopPropagation()}
       >
@@ -437,6 +430,6 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
           </aside>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -159,7 +159,22 @@ function makeSeed() {
   const now = Date.now();
   const store = new Map(); // key -> { key, body, contentType, uploaded, size }
 
-  const put = (key, body, contentType = 'text/plain') => {
+  // Infer Content-Type per key the way real R2 stores it per object — the
+  // download route forwards it and browsers block e.g. SVG <img> served as
+  // text/plain.
+  const MIME_BY_EXT = {
+    svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+    gif: 'image/gif', webp: 'image/webp', avif: 'image/avif',
+    mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+    mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg',
+    txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8',
+    csv: 'text/csv; charset=utf-8', json: 'application/json',
+    yaml: 'text/yaml; charset=utf-8', yml: 'text/yaml; charset=utf-8',
+    html: 'text/html; charset=utf-8',
+  };
+  const mimeFor = (key) => MIME_BY_EXT[String(key).split('?')[0].split('.').pop().toLowerCase()] || 'application/octet-stream';
+
+  const put = (key, body, contentType = mimeFor(key)) => {
     const buf = typeof body === 'string' ? bytesOf(body) : body;
     store.set(key, { key, body: buf, contentType, uploaded: new Date(now - Math.random() * 7 * 86400 * 1000).toISOString(), size: buf.byteLength });
   };
@@ -202,6 +217,7 @@ function listPrefix(store, prefix) {
     }
   }
   return {
+    // Spread first: `folders` is a Set, and toSorted() only exists on Arrays.
     folders: [...folders].sort(),
     objects: objects.sort((a, b) => a.key.localeCompare(b.key)),
   };

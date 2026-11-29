@@ -46,14 +46,18 @@ export default function Tooltip({ label, children, className }) {
   if (!label) return children ?? null;
 
   return (
-    <span className="relative inline-flex">
+    // Hover intent spans the wrapper so the tooltip stays visible while the
+    // pointer moves onto it (WCAG 1.4.13 "Content on Hover or Focus").
+    <span
+      className="relative inline-flex"
+      onMouseEnter={() => setShow(true)}
+      onMouseLeave={() => setShow(false)}
+    >
       <button
         ref={triggerRef}
         type="button"
         aria-describedby={show ? id.current : undefined}
         onClick={() => setShow((v) => !v)}
-        onMouseEnter={() => setShow(true)}
-        onMouseLeave={() => setShow(false)}
         onFocus={() => setShow(true)}
         onBlur={() => setShow(false)}
         className={cn(
