@@ -48,6 +48,8 @@ function Row({ label, children }) {
   );
 }
 
+const isVideoUrl = (u) => /\.(mp4|webm|mov)(\?|$)/i.test(String(u || ''));
+
 function isTypingTarget(t) {
   return !!(
     t &&
@@ -66,7 +68,9 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
   const curMedia = (hasNav ? current.media : media) || media;
   const curRun = (hasNav ? current.run : run) || run || {};
   const canNav = hasNav && items.length > 1;
-  const isVideo = !!curMedia?.video;
+  // When showing the provider fallback, trust the URL extension over the
+  // R2-key-derived flag (keys and outputs are archived in order, but be safe).
+  const isVideo = fbTried && curMedia?.fallbackUrl ? isVideoUrl(src) : !!curMedia?.video;
 
   const dialogRef = useRef(null);
   const viewportRef = useRef(null);
@@ -80,6 +84,9 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
   const [dragging, setDragging] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [videoBroken, setVideoBroken] = useState(false);
+  // Dangling r2_keys 404 on /api/storage/download: retry once against the
+  // provider fallback URL carried on the media item before giving up.
+  const [fbTried, setFbTried] = useState(false);
 
   // Reset zoom/pan when the shown media changes.
   useEffect(() => {
@@ -89,6 +96,7 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
     setDragging(false);
     dragRef.current = null;
     setVideoBroken(false);
+    setFbTried(false);
   }, [curMedia?.url]);
 
   // Capture opener, show the native modal dialog, auto-focus it, return focus
@@ -255,6 +263,12 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
   const prompt = textOf(curRun);
   const loras = lorasOf(curRun);
   const ok = curRun.status === 'succeeded' || curRun.status === 'completed';
+  // Effective source: R2 first, provider fallback after one failure.
+  const src = fbTried && curMedia.fallbackUrl ? curMedia.fallbackUrl : curMedia.url;
+  const onSrcError = () => {
+    if (curMedia.fallbackUrl && !fbTried) setFbTried(true);
+    else setVideoBroken(true);
+  };
   // If the backend returns an SVG (or anything not actually decodable as a
   // video) when the file extension asked for a video, the <video> element
   // will fire onError. We swap to an <img> so the user always sees something,
@@ -300,8 +314,8 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
                   disabled={index <= 0} aria-label="Previous media" title="Previous (←)">‹</button>
               )}
               {isVideoNow ? (
-                <video src={curMedia.url} controls preload="metadata" className="mv-video"
-                  onError={() => setVideoBroken(true)} />
+                <video src={src} controls preload="metadata" className="mv-video"
+                  onError={onSrcError} />
               ) : (
                 <div
                   ref={viewportRef}
@@ -316,9 +330,10 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
                   title={zoom > MIN_ZOOM ? 'Drag to pan · double-click to reset' : 'Scroll to zoom · double-click for 2x · drag when zoomed'}
                 >
                   <img
-                    src={curMedia.url}
+                    src={src}
                     alt=""
                     draggable={false}
+                    onError={onSrcError}
                     className="mv-img"
                     style={{
                       '--mv-scale': zoom,
@@ -364,10 +379,10 @@ export default function MediaViewer({ media, run = {}, onClose, items, index, on
             )}
 
             <div className="mv-actions">
-              <a href={curMedia.url} target="_blank" rel="noreferrer" className="btn-secondary !min-h-[36px] text-xs">
+              <a href={src} target="_blank" rel="noreferrer" className="btn-secondary !min-h-[36px] text-xs">
                 Open original <i className="fas fa-arrow-up-right-from-square text-[10px] ml-1"></i>
               </a>
-              <a href={curMedia.url} download className="btn-secondary !min-h-[36px] text-xs">
+              <a href={src} download className="btn-secondary !min-h-[36px] text-xs">
                 <i className="fas fa-download text-[10px] mr-1"></i>Download
               </a>
               <button type="button" onClick={() => onClose && onClose()} className="btn-secondary !min-h-[36px] text-xs ml-auto">

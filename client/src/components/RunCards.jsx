@@ -38,16 +38,23 @@ const isVideo = (u) => /\.(mp4|webm|mov)(\?|$)/i.test(u || '');
 const isVideoKey = (k) => /\.(mp4|webm|mov)$/i.test(String(k || '').split('?')[0]);
 
 // Prefer archived R2 copies (provider CDN links expire), fall back to provider
-// output URLs — for ALL outputs, not just the first.
+// output URLs — for ALL outputs, not just the first. Dangling r2_keys (row
+// says archived, object missing from R2) 404 on /api/storage/download, so
+// every R2 item carries its provider URL as a fallback; the card swaps to it
+// on load error instead of showing a broken tile.
 function resolveAllMedia(run) {
   const keys = parseArr(run.r2_keys_json).map(String).filter(Boolean);
+  const provider = parseArr(run.output_urls_json).map(String).filter(Boolean);
   if (keys.length) {
-    return keys.map((key) => ({
+    return keys.map((key, i) => ({
       url: `/api/storage/download?key=${encodeURIComponent(key)}`,
+      // Positional fallback: N outputs were archived in order, so output N
+      // is the most likely match for key N. Last resort: first provider URL.
+      fallbackUrl: provider[i] || provider[0] || undefined,
       video: isVideoKey(key),
     }));
   }
-  return parseArr(run.output_urls_json).map(String).filter(Boolean).map((url) => ({ url, video: isVideo(url) }));
+  return provider.map((url) => ({ url, fallbackUrl: undefined, video: isVideo(url) }));
 }
 
 // Provider identity: icon + label + tinted border so the service reads at a
@@ -63,7 +70,14 @@ const PROVIDERS = {
 function RunCard({ run, onRate, ratingBusyId, onDelete, deletingId }) {
   const [viewer, setViewer] = useState(null); // { items: [{ media, run }], index }
   const detailsRef = useRef(null);
-  const media = resolveAllMedia(run);
+  // If an archived R2 object 404s (dangling r2_keys), swap the whole card to
+  // the provider URLs rather than showing broken tiles.
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const full = resolveAllMedia(run);
+  const fallback = full.map((m) => m.fallbackUrl).filter(Boolean)
+    .map((url) => ({ url, fallbackUrl: undefined, video: isVideo(url) }));
+  const media = (mediaFailed && fallback.length ? fallback : full);
+  const onMediaError = () => { if (!mediaFailed) setMediaFailed(true); };
   const ok = run.status === 'succeeded' || run.status === 'completed';
   const prompt = String(promptOf(run) || '');
   const prov = PROVIDERS[run.provider] ||
@@ -100,9 +114,9 @@ function RunCard({ run, onRate, ratingBusyId, onDelete, deletingId }) {
           aria-label={`Open media for run #${run.id} (${run.model})`}
         >
           {thumb.video ? (
-            <video src={thumb.url} preload="metadata" muted playsInline className="aspect-video w-full object-cover" />
+            <video src={thumb.url} preload="metadata" muted playsInline onError={onMediaError} className="aspect-video w-full object-cover" />
           ) : (
-            <img src={thumb.url} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+            <img src={thumb.url} alt="" loading="lazy" onError={onMediaError} className="aspect-video w-full object-cover" />
           )}
           {thumb.video && (
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center">

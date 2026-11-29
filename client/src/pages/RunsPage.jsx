@@ -138,7 +138,7 @@ export default function RunsPage() {
                   <option value="muapi">muapi</option>
                   <option value="replicate">replicate</option>
                   <option value="wavespeed">wavespeed</option>
-                  <option value="runpod">runpod</option>
+                  <option value="runpod-comfyui">runpod</option>
                   <option value="modal">modal</option>
                 </Select>
               )}
