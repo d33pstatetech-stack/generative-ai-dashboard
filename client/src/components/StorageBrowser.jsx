@@ -94,7 +94,7 @@ export default function StorageBrowser({ notify }) {
   const [sortDir, setSortDir] = useState('asc');
   const [filterType, setFilterType] = useState('all');
   const [filterText, setFilterText] = useState('');
-  const [viewer, setViewer] = useState(null); // { media: { url, video }, run } | null
+  const [viewer, setViewer] = useState(null); // { items: [{ media, run }], index } | null
   const [usage, setUsage] = useState(null); // { objects, bytes, freeTierBytes, updatedAt } | null
   const [videoErr, setVideoErr] = useState({}); // key -> true when tile preview fails to load
 
@@ -113,12 +113,24 @@ export default function StorageBrowser({ notify }) {
       if (flat) {
         const arr = await storageList(px, 1, cur);
         setFolders([]);
-        setObjects((o) => (append ? [...o, ...arr] : [...arr]));
+        setObjects((o) => {
+          if (!append) return [...arr];
+          const seen = new Set(o.map((x) => x.key));
+          return [...o, ...(arr || []).filter((x) => !seen.has(x.key))];
+        });
         setCursor(arr.truncated ? arr.cursor : null);
       } else {
         const d = await storageBrowse(px, cur);
-        setFolders(append ? (f) => f : (d.folders || []));
-        setObjects((o) => (append ? [...o, ...(d.objects || [])] : (d.objects || [])));
+        setFolders((f) => {
+          if (!append) return (d.folders || []);
+          const seen = new Set(f);
+          return [...f, ...(d.folders || []).filter((name) => !seen.has(name))];
+        });
+        setObjects((o) => {
+          if (!append) return (d.objects || []);
+          const seen = new Set(o.map((x) => x.key));
+          return [...o, ...(d.objects || []).filter((x) => !seen.has(x.key))];
+        });
         setCursor(d.truncated ? d.cursor : null);
       }
       setSelected([]);
@@ -170,10 +182,20 @@ export default function StorageBrowser({ notify }) {
   const toggle = (key) => setSelected((s) => (s.includes(key) ? s.filter((k) => k !== key) : [...s, key]));
   const toggleAll = () => setSelected((s) => (s.length === visible.length && visible.length ? [] : visible.map((o) => o.key)));
 
+  const filterActive = filterType !== 'all' || !!filterText.trim();
+  const dirStatus = `${prefix || 'R2 root'} — ${objects.length} file(s) · ${flatten ? 0 : folders.length} folder(s) loaded · ${cursor ? 'more available' : 'complete'}${filterActive ? ` · filter showing ${visible.length} of ${objects.length}` : ''}`;
+  const loadMoreLabel = `Load more… (${objects.length} loaded — more available)`;
+
   const openViewer = (o) => {
-    const url = dlUrl(o.key);
-    const video = VID.test(o.key || '');
-    setViewer({ media: { url, video }, run: {} });
+    // Sibling list = currently visible media tiles (after sort/filter), so
+    // arrows/filmstrip/swipe walk the grid the user is looking at.
+    const mediaObjs = visible.filter((v) => typeOf(v.key) !== 'other');
+    const items = mediaObjs.map((v) => ({
+      media: { url: dlUrl(v.key), video: VID.test(v.key || '') },
+      run: {},
+    }));
+    const idx = Math.max(0, mediaObjs.findIndex((v) => v.key === o.key));
+    setViewer({ items, index: idx });
   };
 
   const upload = async (files) => {
@@ -218,6 +240,36 @@ export default function StorageBrowser({ notify }) {
     fetchUsage();
   };
 
+  const downloadSelected = async () => {
+    if (!selected.length || busy) return;
+    setBusy(true);
+    const errs = [];
+    for (let i = 0; i < selected.length; i++) {
+      const key = selected[i];
+      setProgress(`Downloading ${i + 1}/${selected.length}…`);
+      try {
+        const res = await fetch(dlUrl(key));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = key.split('/').pop() || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        await new Promise((r) => setTimeout(r, 300)); // stagger so browsers don't block multi-download
+      } catch (e) {
+        errs.push(`${key}: ${e.message}`);
+      }
+    }
+    setProgress('');
+    setBusy(false);
+    if (errs.length) notify && notify(`Downloaded with ${errs.length} error(s): ${errs[0]}`, 'error');
+    else notify && notify(`Downloaded ${selected.length} file(s)`, 'success');
+  };
+
   const usageBar = useMemo(() => {
     if (!usage || typeof usage.bytes !== 'number') return null;
     const total = usage.freeTierBytes || 10737418240;
@@ -232,10 +284,10 @@ export default function StorageBrowser({ notify }) {
     const label = flatten ? o.key : o.key.replace(prefix, '');
     return (
       <div key={o.key}
-        className={`relative rounded-lg border overflow-hidden bg-gray-900/60 ${on ? 'border-violet-500 ring-1 ring-violet-500/50' : 'border-gray-800 hover:border-violet-700'}`}>
+        className={`relative rounded-lg border overflow-hidden bg-gray-900/60 ${on ? 'border-emerald-500 ring-1 ring-emerald-500/50' : 'border-gray-800 hover:border-emerald-700'}`}>
         <input type="checkbox" checked={on} onChange={() => toggle(o.key)} aria-label={`Select ${o.key}`}
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-2 left-2 z-20 accent-purple-500 w-5 h-5 rounded shadow" />
+          className="absolute top-2 left-2 z-20 accent-emerald-500 w-5 h-5 rounded shadow" />
         {kind === 'image' ? (
           <button type="button" onClick={() => openViewer(o)} title={o.key} aria-label={`Open image ${label}`}
             className="block w-full aspect-square bg-black cursor-zoom-in">
@@ -283,7 +335,7 @@ export default function StorageBrowser({ notify }) {
           </div>
           <div className="mt-1.5 h-2 rounded-full bg-gray-800 overflow-hidden" role="progressbar"
             aria-valuenow={Math.round(usageBar.pct)} aria-valuemin={0} aria-valuemax={100} aria-label="R2 free-tier usage">
-            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-500 transition-all" style={{ width: `${usageBar.pct}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 transition-all" style={{ width: `${usageBar.pct}%` }} />
           </div>
         </div>
       )}
@@ -295,28 +347,41 @@ export default function StorageBrowser({ notify }) {
             onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
         </label>
         <div className="flex items-center gap-1 text-[11px] min-w-0 flex-1" aria-label="Breadcrumbs">
-          <button type="button" onClick={() => nav('')} disabled={busy} className="text-violet-300 hover:text-white flex-none" title="Root">R2</button>
+          <button type="button" onClick={() => nav('')} disabled={busy} className="text-emerald-300 hover:text-white flex-none" title="Root" aria-label="Storage root">R2</button>
           {crumbs.map((c, i) => (
             <span key={i} className="flex items-center gap-1 min-w-0">
               <span className="text-gray-600">/</span>
               <button type="button" disabled={busy}
                 onClick={() => nav(crumbs.slice(0, i + 1).join('/') + '/')}
-                className="text-violet-300 hover:text-white truncate" title={c}>{c}</button>
+                className="text-emerald-300 hover:text-white truncate" title={c}>{c}</button>
             </span>
           ))}
         </div>
         {prefix && <button type="button" onClick={up} disabled={busy} className="btn-secondary flex-none">↑ Up</button>}
       </div>
 
+      <div className="flex flex-wrap gap-2 items-center" aria-live="polite">
+        <span className="text-[11px] text-gray-500">{dirStatus}</span>
+        {cursor && (
+          <button type="button" onClick={() => load(prefix, cursor, true)} disabled={loading} className="btn-secondary !min-h-[32px] !px-2 !py-1 !text-[11px]">
+            {loadMoreLabel}
+          </button>
+        )}
+      </div>
+
       <div className="flex flex-wrap gap-2 items-center">
         <button type="button" onClick={toggleAll} disabled={busy || !visible.length} className="btn-secondary">
           {selected.length === visible.length && visible.length ? 'Deselect all' : 'Select all'}
+        </button>
+        <button type="button" onClick={downloadSelected} disabled={busy || !selected.length}
+          className="btn-secondary" aria-label={`Download ${selected.length} selected files`}>
+          <i className="fas fa-download text-xs"></i> Download selected ({selected.length})
         </button>
         <button type="button" onClick={removeSelected} disabled={busy || !selected.length}
           className="text-[11px] px-3 min-h-[44px] rounded-lg bg-red-900/60 border border-red-800 text-red-200 disabled:opacity-40">
           Delete selected ({selected.length})
         </button>
-        <button type="button" onClick={() => { load(prefix, null, false); fetchUsage(); }} disabled={loading} className="btn-secondary" aria-label="Refresh">
+        <button type="button" onClick={() => { load(prefix, null, false); fetchUsage(); }} disabled={loading} className="btn-secondary" aria-label="Refresh files">
           <i className={`fas fa-rotate text-xs ${loading ? 'fa-spin' : ''}`}></i>
         </button>
         {progress && <span className="text-[11px] text-gray-400">{progress}</span>}
@@ -325,7 +390,7 @@ export default function StorageBrowser({ notify }) {
       <div className="flex flex-wrap gap-2 items-center" role="group" aria-label="Flatten, sort and filter">
         <label className="btn-secondary inline-flex items-center gap-2 cursor-pointer select-none" title="List recursively with full keys">
           <input type="checkbox" checked={flatten} onChange={toggleFlatten} disabled={busy || loading}
-            className="accent-purple-500 w-4 h-4" aria-label="Flatten: list all objects recursively" />
+            className="accent-emerald-500 w-4 h-4" aria-label="Flatten: list all objects recursively" />
           Flatten
         </label>
         <select className="input !w-auto !min-h-[44px] text-xs" value={sortKey} onChange={(e) => setSortKey(e.target.value)}
@@ -346,11 +411,8 @@ export default function StorageBrowser({ notify }) {
           <option value="video">videos</option>
           <option value="other">other</option>
         </select>
-        <input className="input !w-40 !min-h-[44px] text-xs" value={filterText} onChange={(e) => setFilterText(e.target.value)}
-          placeholder="filename contains…" aria-label="Filter by filename" title="Filter by filename substring" />
-        {(filterType !== 'all' || filterText.trim()) && (
-          <span className="text-[11px] text-gray-500">{visible.length}/{objects.length} shown</span>
-        )}
+        <input id="files-search" className="input !w-40 !min-h-[44px] text-xs" value={filterText} onChange={(e) => setFilterText(e.target.value)}
+          placeholder="filename contains… (/ to focus)" aria-label="Filter by filename" title="Filter by filename substring (press / to focus)" />
       </div>
 
       {loading && !objects.length && !folders.length ? (
@@ -361,7 +423,7 @@ export default function StorageBrowser({ notify }) {
             <div className="space-y-1">
               {folders.map((f) => (
                 <button key={f} type="button" onClick={() => nav(f)} disabled={busy}
-                  className="w-full flex items-center gap-2 p-2 rounded-lg bg-gray-800/40 border border-gray-800 hover:border-violet-600 text-left min-h-[44px]">
+                  className="w-full flex items-center gap-2 p-2 rounded-lg bg-gray-800/40 border border-gray-800 hover:border-emerald-600 text-left min-h-[44px]">
                   <i className="fas fa-folder text-amber-400/80 text-sm flex-none"></i>
                   <span className="text-xs text-gray-200 truncate">{f.replace(prefix, '')}</span>
                 </button>
@@ -382,10 +444,19 @@ export default function StorageBrowser({ notify }) {
       )}
       {cursor && (
         <button type="button" onClick={() => load(prefix, cursor, true)} disabled={loading} className="btn-secondary w-full">
-          Load more…
+          {loadMoreLabel}
         </button>
       )}
-      {viewer && <MediaViewer media={viewer.media} run={viewer.run || {}} onClose={() => setViewer(null)} />}
+      {viewer && (
+        <MediaViewer
+          media={viewer.items[viewer.index].media}
+          run={viewer.items[viewer.index].run || {}}
+          items={viewer.items}
+          index={viewer.index}
+          onNav={(next) => setViewer((v) => ({ ...v, index: next }))}
+          onClose={() => setViewer(null)}
+        />
+      )}
     </div>
   );
 }
