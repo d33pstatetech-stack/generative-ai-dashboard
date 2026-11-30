@@ -1,0 +1,34 @@
+# rclone config template for the genai-assets -> Box backup.
+# NO SECRETS HERE. Copy to ~/.config/rclone/rclone.conf on the VPS,
+# fill the CHANGEME values, chmod 600. See BOX-BACKUP.md for the full setup.
+#
+# Layout:
+#   r2gen     - Cloudflare R2 source (READ-ONLY token). Never written to.
+#   boxraw    - Box destination, plain files (everything <= 200M lands here).
+#   boxbackup - chunker overlay on boxraw:genai-assets-backup for files > 200M
+#               (Box free caps single files at 250 MB). Restore big files
+#               THROUGH this remote so chunks reassemble.
+
+[r2gen]
+type = s3
+provider = Cloudflare
+env_auth = false
+access_key_id = CHANGEME_R2_ACCESS_KEY_ID
+secret_access_key = CHANGEME_R2_SECRET_ACCESS_KEY
+region = auto
+endpoint = https://CHANGEME_R2_ACCOUNT_ID.r2.cloudflarestorage.com
+# Read-only token is enough; skip the account-wide bucket check.
+no_check_bucket = true
+
+[boxraw]
+type = box
+# Full JSON from `rclone authorize box` on your desktop (browser flow).
+# Nightly cron runs keep the refresh token rotating; do NOT copy this
+# file to a second machine (reused refresh tokens are revoked by Box).
+token = {"access_token":"CHANGEME","token_type":"bearer","refresh_token":"CHANGEME","expiry":"2000-01-01T00:00:00Z"}
+
+[boxbackup]
+type = chunker
+remote = boxraw:genai-assets-backup
+chunk_size = 200M
+hash_type = md5

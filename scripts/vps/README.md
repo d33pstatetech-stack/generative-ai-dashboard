@@ -25,6 +25,18 @@ Cron (hourly): `crontab -e` →
 0 * * * * DASHBOARD_URL=... CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... ~/push-modal-billing.sh >>~/billing-push.log 2>&1
 ```
 
+## Box backup (R2 `genai-assets` -> Box, nightly)
+
+Append-only off-site copy. See [BOX-BACKUP.md](BOX-BACKUP.md) (runbook),
+[rclone.conf.example](rclone.conf.example) (config template, no secrets),
+[r2-to-box-backup.sh](r2-to-box-backup.sh) (the nightly job).
+
+```bash
+scp scripts/vps/r2-to-box-backup.sh rocky@150.136.153.233:~/
+# + ship ~/.config/rclone/rclone.conf per BOX-BACKUP.md, then cron:
+# 0 3 * * * ~/r2-to-box-backup.sh >>~/logs/box-backup/cron.log 2>&1
+```
+
 ## Box notes (verified 2026-09-11)
 
 - Rocky Linux 9, 2 vCPU, ~764 MB RAM, 34G disk free. No docker/node/cloudflared.
