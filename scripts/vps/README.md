@@ -25,11 +25,12 @@ Cron (hourly): `crontab -e` →
 0 * * * * DASHBOARD_URL=... CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... ~/push-modal-billing.sh >>~/billing-push.log 2>&1
 ```
 
-## Box backup (R2 `genai-assets` -> Box, nightly)
+## R2 backup (live: Oracle VPS local; Box reference kept but unused)
 
-Append-only off-site copy. See [BOX-BACKUP.md](BOX-BACKUP.md) (runbook),
-[rclone.conf.example](rclone.conf.example) (config template, no secrets),
-[r2-to-box-backup.sh](r2-to-box-backup.sh) (the nightly job).
+Append-only `rclone copy` of `genai-assets`, nightly. **Live setup:**
+[R2-BACKUP-VPS.md](R2-BACKUP-VPS.md). The Box files (BOX-BACKUP.md,
+rclone.conf.example, r2-to-box-backup.sh) are kept as a reference for an
+off-site migration (Box OAuth failed; B2 is the recommended next step).
 
 ```bash
 scp scripts/vps/r2-to-box-backup.sh rocky@150.136.153.233:~/
