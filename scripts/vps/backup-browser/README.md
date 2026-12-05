@@ -41,16 +41,37 @@ ssh -L 8088:127.0.0.1:8088 rocky@150.136.153.233
 # then open http://localhost:8088 and sign in with the Basic Auth credentials
 ```
 
-Public HTTPS (live): a Cloudflare **quick tunnel** (`backup-browser-quicktunnel`
-systemd service) fronts `127.0.0.1:8088`. Get the current URL with:
-```bash
-journalctl -u backup-browser-quicktunnel --no-pager -n 100 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1
+## Stable public URL (live)
+
+**https://backup-browser.d33pstatetech.workers.dev** — Cloudflare Access
+(login with your `D33pStateTech@gmail.com` / `d33pstatetech@gmail.com` account;
+the URL alone is not enough).
+
+Architecture (no inbound firewall ports on Oracle needed):
 ```
-The quick-tunnel URL is **ephemeral** — it changes whenever that service
-restarts. A stable Access-protected URL needs a real delegated domain: a named
-tunnel (`oracle-vps-backup-browser`) and DNS CNAME for
-`backup-browser.thecommitteetoreinvadeafghanistan.org` were created, but that
-zone is not delegated in public DNS (NXDOMAIN), so it cannot be used yet.
+you -> CF Access -> Worker backup-browser -> trycloudflare.com quick tunnel
+        -> cloudflared on VPS -> 127.0.0.1:8088 (Python + Basic Auth)
+```
+- `worker/` — the front-door proxy. Adds the Basic Auth header to the upstream
+  request and streams responses (incl. HTTP Range for video). Secrets
+  `AUTH_USER`, `AUTH_PASS`, `SET_TOKEN` are Worker secrets (never in repo).
+- `worker-setter/` — internal endpoint that writes the current upstream URL to
+  the shared KV namespace `backup-browser-upstream`. Protected by `SET_TOKEN`.
+- `backup-browser-quicktunnel.service` on the VPS starts a quick tunnel and
+  tees its log so the URL is always discoverable. `~/backup-browser/
+  update-upstream.sh` (cron every 2 min) reads the current URL and POSTs it to
+  the setter Worker. So the quick-tunnel URL can change without changing the
+  public URL.
+- The expired-domain resources (DNS CNAME + Access app) and the old named
+  tunnel service were removed; DuckDNS/`gen-ai.*` was not used because Oracle
+  ports 80/443 are closed and Cloudflare rejected a partial/CNAME zone for a
+  duckdns.org hostname.
+
+Verify after changes:
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://backup-browser.d33pstatetech.workers.dev/   # 302 to Access = OK
+# on VPS: tail -3 ~/logs/backup-browser-upstream.log  -> http=200
+```
 
 ## Endpoints
 - `GET /api/files` — JSON list of all files (id, path, folder, source, type,

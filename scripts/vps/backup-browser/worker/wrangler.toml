@@ -1,0 +1,7 @@
+name = "backup-browser"
+main = "worker.js"
+compatibility_date = "2026-12-05"
+
+[[kv_namespaces]]
+binding = "UPSTREAM"
+id = "b66faaeca3054dbdbcb4d59312916235"
