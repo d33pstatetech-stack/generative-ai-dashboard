@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>R2 Backup Browser</title>
+<link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><h1>Backup Browser</h1><span class="sub" id="count">…</span></div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Filter by name, path, source…" aria-label="Filter files">
+  </div>
+  <div class="actions">
+    <label>Sort <select id="sort" aria-label="Sort files">
+      <option value="date-desc">Newest first</option>
+      <option value="date-asc">Oldest first</option>
+      <option value="name-asc">Name A–Z</option>
+      <option value="name-desc">Name Z–A</option>
+      <option value="size-desc">Largest first</option>
+      <option value="size-asc">Smallest first</option>
+      <option value="source-asc">Source app</option>
+    </select></label>
+    <button id="playAll" type="button">▶ Play videos</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="filters" aria-label="Browse filters">
+    <fieldset><legend>Source app</legend><div id="fSources" class="chips"></div></fieldset>
+    <fieldset><legend>Type</legend><div id="fTypes" class="chips"></div></fieldset>
+    <fieldset><legend>Age</legend><div id="fAge" class="chips"></div></fieldset>
+    <fieldset><legend>Folder</legend><div id="fFolders" class="chips"></div></fieldset>
+    <button id="reset" type="button" class="ghost">Reset filters</button>
+  </aside>
+
+  <main>
+    <div class="grid" id="grid" aria-live="polite"></div>
+    <div id="empty" class="empty" hidden>No files match these filters.</div>
+  </main>
+</div>
+
+<dialog id="viewer" closedby="any" aria-labelledby="viewerTitle">
+  <div class="viewer-head">
+    <h2 id="viewerTitle"></h2>
+    <button id="viewerClose" type="button" aria-label="Close viewer" autofocus>✕</button>
+  </div>
+  <div class="viewer-body">
+    <div id="stage" class="stage"></div>
+    <aside class="playlist" aria-label="Video playlist">
+      <div class="pl-head"><strong>Playlist</strong><span id="plCount">0</span></div>
+      <ol id="playlist"></ol>
+      <div class="pl-controls">
+        <label>Playback speed <select id="speed" aria-label="Playback speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option><option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option><option value="2">2×</option>
+        </select></label>
+        <button id="shuffle" type="button" class="ghost">⤨ Shuffle</button>
+        <label class="check"><input id="loop" type="checkbox"> Loop playlist</label>
+        <label class="check"><input id="next" type="checkbox" checked> Play next</label>
+      </div>
+    </aside>
+  </div>
+  <div class="viewer-foot">
+    <button id="prev" type="button" class="ghost">← Previous</button>
+    <span id="position"></span>
+    <button id="nextBtn" type="button" class="ghost">Next →</button>
+    <span id="zoomControls" hidden>
+      Zoom <button id="zoomOut" type="button" class="ghost">−</button>
+      <button id="zoomReset" type="button" class="ghost">Reset</button>
+      <button id="zoomIn" type="button" class="ghost">+</button>
+    </span>
+    <button id="addToPl" type="button">＋ Add current to playlist</button>
+  </div>
+</dialog>
+
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>
