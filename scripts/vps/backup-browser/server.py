@@ -5,7 +5,9 @@ Serves /home/rocky/backups/genai-assets (or BACKUP_ROOT) on localhost. No writes
 to the backup tree. Thumbnails are cached in ~/.cache/backup-browser/thumbs.
 Uses only stdlib + Pillow + imageio-ffmpeg (for video frames).
 """
+import base64
 import hashlib
+import hmac
 import json
 import mimetypes
 import os
@@ -93,18 +95,21 @@ def thumb_for(row):
     src = ROOT / row["path"]
     if not src.is_file() or Image is None:
         return None
-    tmp = out.with_suffix(".tmp")
+    # ffmpeg's image2 muxer needs a .jpg extension (a bare .tmp writes nothing),
+    # so use a .jpg staging name for every path and rename on success.
+    tmp = out.with_name(out.stem + ".gen.jpg")
     try:
         if row["type"] == "video" and FFMPEG:
             proc = subprocess.run([
                 FFMPEG, "-hide_banner", "-loglevel", "error", "-ss", "1",
                 "-i", str(src), "-frames:v", "1", "-vf", "scale=480:-2",
-                "-y", str(tmp),
+                "-update", "1", "-y", str(tmp),
             ], timeout=45, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if proc.returncode != 0:  # very short video: try frame 0
+            if not (tmp.exists() and tmp.stat().st_size > 0):  # very short video: try frame 0
                 subprocess.run([
                     FFMPEG, "-hide_banner", "-loglevel", "error", "-i", str(src),
-                    "-frames:v", "1", "-vf", "scale=480:-2", "-y", str(tmp),
+                    "-frames:v", "1", "-vf", "scale=480:-2",
+                    "-update", "1", "-y", str(tmp),
                 ], timeout=45, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             with Image.open(src) as im:
@@ -157,7 +162,30 @@ class Handler(SimpleHTTPRequestHandler):
                 return p, row
         return None, None
 
+    def _authorized(self):
+        user = os.environ.get("BROWSER_USER", "")
+        password = os.environ.get("BROWSER_PASS", "")
+        if not user or not password:
+            return True  # no auth configured (e.g. loopback-only testing)
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Basic "):
+            return False
+        try:
+            given = base64.b64decode(header[6:]).decode()
+        except Exception:
+            return False
+        return hmac.compare_digest(given, f"{user}:{password}")
+
+    def _auth_challenge(self):
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Backup Browser", charset="UTF-8"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
+        if not self._authorized():
+            self._auth_challenge()
+            return
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if u.path == "/api/files":

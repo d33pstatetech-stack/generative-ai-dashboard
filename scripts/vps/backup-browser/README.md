@@ -31,14 +31,26 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now backup-browser
 systemctl status backup-browser
 ```
-Server binds `127.0.0.1:8088` only. Access it from your machine over SSH:
+Server binds `127.0.0.1:8088` only. **HTTP Basic Auth is enabled** on the VPS
+(BROWSER_USER / BROWSER_PASS in the systemd unit). Do not expose port 8088
+directly to the internet without auth.
+
+Access from your machine over SSH:
 ```bash
 ssh -L 8088:127.0.0.1:8088 rocky@150.136.153.233
-# then open http://localhost:8088 in your browser
+# then open http://localhost:8088 and sign in with the Basic Auth credentials
 ```
-For public HTTPS access, put a Cloudflare Tunnel (`cloudflared`) in front of
-`127.0.0.1:8088`, or an nginx/Caddy reverse proxy — do **not** expose port 8088
-directly to the internet (no auth in this app).
+
+Public HTTPS (live): a Cloudflare **quick tunnel** (`backup-browser-quicktunnel`
+systemd service) fronts `127.0.0.1:8088`. Get the current URL with:
+```bash
+journalctl -u backup-browser-quicktunnel --no-pager -n 100 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1
+```
+The quick-tunnel URL is **ephemeral** — it changes whenever that service
+restarts. A stable Access-protected URL needs a real delegated domain: a named
+tunnel (`oracle-vps-backup-browser`) and DNS CNAME for
+`backup-browser.thecommitteetoreinvadeafghanistan.org` were created, but that
+zone is not delegated in public DNS (NXDOMAIN), so it cannot be used yet.
 
 ## Endpoints
 - `GET /api/files` — JSON list of all files (id, path, folder, source, type,

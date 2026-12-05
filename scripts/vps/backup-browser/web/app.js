@@ -142,9 +142,18 @@ function open(i) {
     });
     stage.append(v);
   } else {
-    const pre = document.createElement('pre');
-    pre.textContent = `Use the download link to view this file.\n\n${f.path}`;
-    stage.append(pre);
+    const wrap = document.createElement('div');
+    wrap.style.textAlign = 'center';
+    const a = document.createElement('a');
+    a.href = `/api/media?id=${f.id}`;
+    a.download = f.name;
+    a.textContent = `↓ Download ${f.name}`;
+    wrap.append(a);
+    const small = document.createElement('p');
+    small.className = 'detail';
+    small.textContent = f.path;
+    wrap.append(small);
+    stage.append(wrap);
   }
   renderPlaylist();
   if (!dialog.open) dialog.showModal();

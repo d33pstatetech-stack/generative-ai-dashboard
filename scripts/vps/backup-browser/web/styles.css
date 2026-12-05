@@ -92,6 +92,7 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
 .check { display: flex; align-items: center; gap: .4rem; }
 #position { color: var(--muted); font-size: .85rem; }
 #zoomControls { display: flex; align-items: center; gap: .3rem; }
+#zoomControls[hidden] { display: none; }
 
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
