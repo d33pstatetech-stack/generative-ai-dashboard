@@ -22,6 +22,24 @@ The working backup job. Box was tried first but did not work for this account
   - `rclone check --one-way` after copy; exit 0 clean / 1 differences / 2 error.
 - Cron: `0 3 * * * /home/rocky/r2-backup.sh >>/home/rocky/logs/r2-backup/cron.log 2>&1`
 
+## Off-site second destination — Backblaze B2 (script+cron installed, key needed)
+
+- `~/b2-backup.sh` (chmod +x) — same append-only pattern, source `r2gen:genai-assets`
+  → `b2:genai-assets-backup`, `flock`, logs `~/logs/b2-backup/backup-YYYY-MM-DD.log`,
+  `rclone check --one-way`, exit 0/1/2. Cron: `30 3 * * * ... >>~/logs/b2-backup/cron.log`.
+- Pending: B2 credentials. Create a bucket named `genai-assets-backup`, then an
+  **Application Key** scoped to that bucket with **read + write** permission.
+  Add to `~/.config/rclone/rclone.conf` (chmod 600, never commit):
+  ```
+  [b2]
+  type = b2
+  account = <B2_KEY_ID>
+  key = <B2_APPLICATION_KEY>
+  ```
+- Then run `~/b2-backup.sh` by hand and verify `rclone check`. B2 free tier:
+  10 GB storage; our backup is 1.88 GB. R2 egress and B2 egress to internet
+  are free within limits. Keep the VPS-local copy too — two independent copies.
+
 ## Verify / operate
 
 ```bash
