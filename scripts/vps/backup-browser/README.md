@@ -61,7 +61,11 @@ you -> CF Access -> Worker backup-browser -> trycloudflare.com quick tunnel
   tees its log so the URL is always discoverable. `~/backup-browser/
   update-upstream.sh` (cron every 2 min) reads the current URL and POSTs it to
   the setter Worker. So the quick-tunnel URL can change without changing the
-  public URL.
+  public URL. The setter only writes to KV when the URL actually changed, so
+  the heartbeat costs ~zero KV writes — do NOT "fix" usage by slowing the
+  cron to daily/weekly, or the public URL will stay stale for days after a
+  tunnel restart. (Dec 2026: unconditional PUTs burned 720 of the 1,000/day
+  free-tier KV writes and triggered the 50% usage alert.)
 - The expired-domain resources (DNS CNAME + Access app) and the old named
   tunnel service were removed; DuckDNS/`gen-ai.*` was not used because Oracle
   ports 80/443 are closed and Cloudflare rejected a partial/CNAME zone for a

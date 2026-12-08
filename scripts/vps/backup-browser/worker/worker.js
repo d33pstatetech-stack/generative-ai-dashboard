@@ -5,16 +5,35 @@
  * backup-browser.d33pstatetech.workers.dev proxies to the ephemeral
  * trycloudflare.com URL of the browser running on the Oracle VPS.
  *
- * The VPS posts its current upstream URL to /__set_upstream once a minute
- * (cron), authenticated with a shared token stored as a Worker secret.
+ * The VPS posts its current upstream URL to the setter worker on a 2-minute
+ * cron (authenticated with a shared token stored as a Worker secret). The
+ * setter only writes to KV when the URL actually changed, so the heartbeat
+ * costs ~zero KV writes (free tier: 1,000 writes/day; the old unconditional
+ * PUT burned 720/day and triggered the 50% usage alert).
  * Cloudflare Access protects the public hostname; the upstream Basic Auth
  * credentials are stored as Worker secrets and added on every request.
  */
 
 const SET_PATH = '/__set_upstream';
 
+// In-memory upstream cache (per isolate, 60s TTL). Media browsing fires
+// dozens of asset requests per page view and each one used to cost a KV
+// read (free tier: 100,000/day; Dec 5 saw ~40k). The tunnel URL changes at
+// most when cloudflared restarts, so a 60s stale window is harmless.
+let cachedUpstream = null;
+let cachedAt = 0;
+const UPSTREAM_TTL_MS = 60_000;
+
 async function readUpstream(env) {
-  return (await env.UPSTREAM.get('url')) || null;
+  if (cachedUpstream && Date.now() - cachedAt < UPSTREAM_TTL_MS) {
+    return cachedUpstream;
+  }
+  const url = (await env.UPSTREAM.get('url')) || null;
+  if (url) {
+    cachedUpstream = url;
+    cachedAt = Date.now();
+  }
+  return url;
 }
 
 export default {
@@ -30,7 +49,15 @@ export default {
       if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/.test(upstream)) {
         return new Response('Invalid upstream', { status: 400 });
       }
+      // Same conditional-write rule as the setter worker: never burn a KV
+      // write when the URL hasn't changed.
+      const current = (await env.UPSTREAM.get('url')) || null;
+      if (current === upstream) {
+        return new Response('unchanged', { status: 200 });
+      }
       await env.UPSTREAM.put('url', upstream);
+      cachedUpstream = upstream;
+      cachedAt = Date.now();
       return new Response('OK', { status: 200 });
     }
 
